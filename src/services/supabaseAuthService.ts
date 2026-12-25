@@ -5,7 +5,33 @@ import type { AppUser, RegisterInput, Session } from '../types/auth'
 
 type ProfileRow = Database['public']['Tables']['profiles']['Row']
 
+const NETWORK_ERROR_MESSAGE =
+  'Impossible de joindre le serveur de connexion. Vérifie ta connexion internet puis réessaie. ' +
+  'Si le problème persiste, le projet Supabase configuré est peut-être en pause ou supprimé : ' +
+  'restaure-le dans le dashboard Supabase (supabase.com/dashboard), puis recharge la page.'
+
 const FRIENDLY_ERRORS: { match: string; message: string }[] = [
+  {
+    // Erreurs réseau du navigateur (DNS, serveur injoignable, projet en pause/supprimé).
+    match: 'failed to fetch',
+    message: NETWORK_ERROR_MESSAGE,
+  },
+  {
+    match: 'fetch failed',
+    message: NETWORK_ERROR_MESSAGE,
+  },
+  {
+    match: 'load failed',
+    message: NETWORK_ERROR_MESSAGE,
+  },
+  {
+    match: 'networkerror',
+    message: NETWORK_ERROR_MESSAGE,
+  },
+  {
+    match: 'network request failed',
+    message: NETWORK_ERROR_MESSAGE,
+  },
   {
     match: 'email signups are disabled',
     message:
@@ -34,7 +60,7 @@ const FRIENDLY_ERRORS: { match: string; message: string }[] = [
   },
 ]
 
-function friendlyError(message: string): string {
+export function friendlyError(message: string): string {
   const normalized = message.toLowerCase()
   const known = FRIENDLY_ERRORS.find((entry) => normalized.includes(entry.match))
   return known ? known.message : message
@@ -169,7 +195,11 @@ export async function getStoredSession(): Promise<Session | null> {
 export async function signOutSupabase(): Promise<void> {
   const supabase = getSupabase()
   if (!supabase) return
-  await supabase.auth.signOut()
+  try {
+    await supabase.auth.signOut()
+  } catch {
+    // Serveur injoignable : la session locale est déjà révoquée côté client.
+  }
 }
 
 export function onAuthChange(handler: () => void): () => void {
